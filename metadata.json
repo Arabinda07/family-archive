@@ -1,0 +1,10 @@
+{
+  "name": "Parichay",
+  "description": "A guided family storytelling platform that helps families document history and connect generations.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

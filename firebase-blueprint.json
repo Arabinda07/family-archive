@@ -1,0 +1,58 @@
+{
+  "entities": {
+    "Family": {
+      "title": "Family",
+      "description": "Represents a family archive.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The display name of the family." },
+        "createdAt": { "type": "timestamp" },
+        "createdBy": { "type": "string", "description": "User ID of the creator." },
+        "memberIds": { "type": "array", "items": { "type": "string" }, "description": "Array of UIDs of family members" }
+      },
+      "required": ["name", "createdAt", "createdBy", "memberIds"]
+    },
+    "FamilyMember": {
+      "title": "Family Member",
+      "description": "A member associated with a family.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The UID of the user." },
+        "name": { "type": "string", "description": "Display name of the member." },
+        "role": { "type": "string", "description": "Role such as Father, Grandmother." },
+        "joinedAt": { "type": "timestamp" }
+      },
+      "required": ["userId", "name", "role", "joinedAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "A saved story in the archive.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "The title of the story." },
+        "transcript": { "type": "string", "description": "The text content of the story." },
+        "speakerId": { "type": "string", "description": "UID of the user who recorded this." },
+        "speakerName": { "type": "string" },
+        "duration": { "type": "string" },
+        "date": { "type": "string" },
+        "year": { "type": "string" },
+        "createdAt": { "type": "timestamp" }
+      },
+      "required": ["title", "transcript", "speakerId", "speakerName", "date", "year", "duration", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/families/{familyId}": {
+      "schema": { "$ref": "#/entities/Family" },
+      "description": "The top-level collection for families."
+    },
+    "/families/{familyId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/FamilyMember" },
+      "description": "The members of a specific family."
+    },
+    "/families/{familyId}/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "The recorded stories within a family."
+    }
+  }
+}

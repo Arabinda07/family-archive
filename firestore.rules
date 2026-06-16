@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} { allow read, write: if false; }
+    
+    function isSignedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    function isValidFamily(data) {
+      return data.keys().hasAll(['name', 'createdAt', 'createdBy', 'memberIds'])
+        && data.keys().size() == 4
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.createdBy == request.auth.uid
+        && data.memberIds is list && data.memberIds.size() > 0 && data.memberIds.size() <= 20
+        && data.memberIds[0] is string;
+    }
+
+    function isValidFamilyMember(data, expectedMemberId) {
+      return data.keys().hasAll(['userId', 'name', 'role', 'joinedAt'])
+        && data.keys().size() == 4
+        && data.userId == expectedMemberId
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.role is string && data.role.size() > 0 && data.role.size() <= 50;
+    }
+
+    function isValidStory(data) {
+      return data.keys().hasAll(['title', 'transcript', 'speakerId', 'speakerName', 'date', 'year', 'duration', 'createdAt'])
+        && data.keys().size() == 8
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.transcript is string && data.transcript.size() > 0 && data.transcript.size() <= 100000
+        && data.date is string && data.year is string && data.duration is string
+        && data.speakerId == request.auth.uid
+        && data.speakerName is string && data.speakerName.size() > 0 && data.speakerName.size() <= 100;
+    }
+
+    match /families/{familyId} {
+      allow get: if isSignedIn() && isValidId(familyId) && request.auth.uid in existing().memberIds;
+      allow list: if isSignedIn() && request.auth.uid in existing().memberIds;
+      
+      allow create: if isSignedIn() 
+        && isValidId(familyId)
+        && isValidFamily(incoming())
+        && incoming().createdAt == request.time
+        && request.auth.uid in incoming().memberIds;
+
+      allow update: if isSignedIn()
+        && isValidId(familyId)
+        && request.auth.uid in existing().memberIds
+        && isValidFamily(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'memberIds']);
+    }
+
+    match /families/{familyId}/members/{memberId} {
+      allow read: if isSignedIn() && isValidId(familyId) && request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.memberIds;
+      
+      allow create: if isSignedIn()
+        && isValidId(familyId) && isValidId(memberId)
+        && isValidFamilyMember(incoming(), memberId)
+        && request.auth.uid in getAfter(/databases/$(database)/documents/families/$(familyId)).data.memberIds
+        && incoming().joinedAt == request.time;
+        
+      allow update: if isSignedIn()
+        && isValidId(familyId) && isValidId(memberId)
+        && request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.memberIds
+        && isValidFamilyMember(incoming(), memberId)
+        && incoming().joinedAt == existing().joinedAt
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role']);
+    }
+
+    match /families/{familyId}/stories/{storyId} {
+      allow read: if isSignedIn() && isValidId(familyId) && request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.memberIds;
+      
+      allow create: if isSignedIn()
+        && isValidId(familyId) && isValidId(storyId)
+        && request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.memberIds
+        && isValidStory(incoming())
+        && incoming().createdAt == request.time;
+    }
+  }
+}
